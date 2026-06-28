@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mindmap Inbound Marketing & Brand Content | RNCP 34577</title>
+<style>
+  :root {
+    --bg: #0F1117;
+    --surface: #1A1D27;
+    --surface2: #232636;
+    --border: #2E3147;
+    --text: #E8E9F0;
+    --text-muted: #7C7F9A;
+    --blue: #4F8EF7;
+    --blue-light: #1A2E52;
+    --teal: #2EC4A0;
+    --teal-light: #0E2E28;
+    --amber: #F5A623;
+    --amber-light: #2E2010;
+    --coral: #F06B6B;
+    --coral-light: #2E1010;
+    --purple: #9B7EF8;
+    --purple-light: #1E1538;
+    --green: #5BBF7A;
+    --green-light: #102218;
+    --pink: #F06BA0;
+    --pink-light: #2E1020;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    overflow: hidden;
+    width: 100vw;
+    height: 100vh;
+    user-select: none;
+  }
+
+  #canvas {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    cursor: grab;
+  }
+  #canvas.dragging { cursor: grabbing; }
+
+  #world {
+    position: absolute;
+    width: 2800px;
+    height: 2200px;
+    top: 0; left: 0;
+    transform-origin: 0 0;
+  }
+
+  svg#lines {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  .node {
+    position: absolute;
+    border-radius: 14px;
+    padding: 10px 16px;
+    cursor: pointer;
+    border: 1.5px solid;
+    transition: transform 0.15s, box-shadow 0.15s;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .node:hover { transform: scale(1.07); box-shadow: 0 0 24px rgba(79,142,247,0.3); }
+
+  .node.center {
+    background: var(--teal);
+    border-color: #7AECD3;
+    border-radius: 18px;
+    padding: 18px 32px;
+    box-shadow: 0 0 40px rgba(46,196,160,0.4);
+  }
+  .node.center .node-title { font-size: 18px; font-weight: 700; color: #fff; }
+  .node.center .node-sub { font-size: 11px; color: rgba(255,255,255,0.8); margin-top: 3px; }
+
+  .node-title { font-size: 13px; font-weight: 600; letter-spacing: 0.01em; }
+  .node-sub { font-size: 10px; margin-top: 2px; opacity: 0.75; }
+
+  .node.blue   { background: var(--blue-light);   border-color: var(--blue);   color: #A8CAFF; }
+  .node.teal   { background: var(--teal-light);   border-color: var(--teal);   color: #7DECD3; }
+  .node.amber  { background: var(--amber-light);  border-color: var(--amber);  color: #FFCC7A; }
+  .node.coral  { background: var(--coral-light);  border-color: var(--coral);  color: #FFB0B0; }
+  .node.purple { background: var(--purple-light); border-color: var(--purple); color: #D4C2FF; }
+  .node.green  { background: var(--green-light);  border-color: var(--green);  color: #9FDFB5; }
+  .node.pink   { background: var(--pink-light);   border-color: var(--pink);   color: #FFB3D1; }
+
+  .node.child {
+    border-radius: 10px;
+    padding: 7px 13px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+
+  /* PANEL */
+  #panel {
+    position: fixed;
+    right: 0; top: 0;
+    width: 400px;
+    height: 100vh;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    padding: 28px 24px 28px 24px;
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.4,0,0.2,1);
+    z-index: 100;
+  }
+  #panel.open { transform: translateX(0); }
+
+  #panel-close {
+    position: absolute;
+    top: 16px; right: 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: 16px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.15s;
+  }
+  #panel-close:hover { background: var(--border); color: var(--text); }
+
+  .panel-tag {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin-bottom: 10px;
+  }
+  #panel-title {
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 8px;
+    line-height: 1.3;
+  }
+  #panel-formula {
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+    color: var(--amber);
+    margin: 10px 0;
+    white-space: pre-line;
+    display: none;
+  }
+  #panel-body {
+    font-size: 13px;
+    color: #B0B3CC;
+    line-height: 1.7;
+    margin-bottom: 14px;
+  }
+  .panel-section {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+  }
+  .panel-section-title {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--text-muted);
+    margin-bottom: 8px;
+  }
+  .panel-section p {
+    font-size: 12px;
+    color: #C0C4D8;
+    line-height: 1.6;
+    white-space: pre-line;
+    font-family: monospace;
+  }
+  .panel-tip {
+    border-left: 3px solid var(--amber);
+    background: #2E2010;
+    border-radius: 0 8px 8px 0;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: #FFCC7A;
+    line-height: 1.6;
+    margin-top: 8px;
+  }
+  .kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .kpi-item {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .kpi-phase { font-size: 10px; font-weight: 700; color: var(--text-muted); }
+  .kpi-val { font-size: 11px; color: var(--teal); margin-top: 2px; }
+
+  /* TOOLBAR */
+  #toolbar {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 40px;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 200;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  .tb-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-family: inherit;
+  }
+  .tb-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--teal); }
+  #tb-label { font-size: 11px; color: var(--text-muted); padding: 0 6px; }
+
+  /* LEGEND */
+  #legend {
+    position: fixed;
+    top: 20px; left: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px 16px;
+    z-index: 200;
+  }
+  .leg-title { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 8px; }
+  .leg-item { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 11px; color: var(--text-muted); }
+  .leg-dot { width: 10px; height: 10px; border-radius: 50%; }
+
+  #badge {
+    position: fixed;
+    top: 20px; right: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 11px;
+    color: var(--text-muted);
+    z-index: 200;
+  }
+  #badge span { color: var(--teal); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div id="legend">
+  <div class="leg-title">Légende</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#2EC4A0"></div>Centre</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#4F8EF7"></div>Inbound vs Outbound</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#F5A623"></div>Tunnel TOFU/MOFU/BOFU</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#9B7EF8"></div>4 phases Inbound</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#F06B6B"></div>MQL / SQL</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#5BBF7A"></div>Lead Magnet</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#F06BA0"></div>Brand Content</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#2EC4A0"></div>KPIs par phase</div>
+</div>
+
+<div id="badge">RNCP 34577 · <span>Bloc 1 — Inbound & Brand Content</span></div>
+
+<div id="canvas">
+  <div id="world">
+    <svg id="lines"></svg>
+  </div>
+</div>
+
+<div id="panel">
+  <button id="panel-close" onclick="closePanel()">✕</button>
+  <div id="panel-tag" class="panel-tag"></div>
+  <div id="panel-title"></div>
+  <div id="panel-formula"></div>
+  <div id="panel-body"></div>
+  <div id="panel-extra"></div>
+</div>
+
+<div id="toolbar">
+  <span id="tb-label">Navigation :</span>
+  <button class="tb-btn" onclick="zoom(1.2)">+ Zoom</button>
+  <button class="tb-btn" onclick="zoom(0.8)">− Zoom</button>
+  <button class="tb-btn" onclick="resetView()">⌂ Recentrer</button>
+  <button class="tb-btn" onclick="closePanel()">✕ Fermer</button>
+</div>
+
+<script>
+const DATA = {
+  center: { x: 1200, y: 980, label: "Inbound Marketing", sub: "& Brand Content — Bloc 1 RNCP 34577" },
+  nodes: [
+    {
+      id: "inbound_vs_outbound", x: 620, y: 500, label: "Inbound vs Outbound", sub: "Attirer vs Interrompre", color: "blue",
+      tag: "Fondamentaux", tagColor: "#1A2E52", tagText: "#4F8EF7",
+      title: "Inbound vs Outbound Marketing",
+      body: "L'Inbound attire naturellement les clients grâce à du contenu utile. L'Outbound va chercher les clients en les interrompant. Ce sont deux philosophies opposées.",
+      formula: null,
+      example: "OUTBOUND Back Market :\n→ Pub TV qui interrompt ton émission\n→ Flyer dans ta boîte aux lettres\n→ Cold email non sollicité\n→ Bannière pub intrusive\n\nINBOUND Back Market :\n→ Article blog 'Comment choisir un iPhone reconditionné'\n→ Lucas cherche sur Google → trouve l'article\n→ Découvre Back Market naturellement\n→ Fait confiance → achète\nBack Market n'a PAS interrompu Lucas — il est venu tout seul.",
+      tip: "Moyen mémo : Outbound = tu vas vers EUX qu'ils le veuillent ou non. Inbound = ils viennent vers TOI parce que tu leur apportes de la valeur.",
+      children: [
+        { x: 380, y: 360, label: "Outbound", sub: "Interruption publicitaire" },
+        { x: 600, y: 340, label: "Inbound", sub: "Attraction par le contenu" },
+        { x: 800, y: 360, label: "Complémentarité", sub: "Les deux peuvent coexister" },
+      ]
+    },
+    {
+      id: "tunnel", x: 1060, y: 400, label: "Tunnel TOFU/MOFU/BOFU", sub: "L'entonnoir de conversion", color: "amber",
+      tag: "Tunnel", tagColor: "#2E2010", tagText: "#F5A623",
+      title: "Le Tunnel Inbound : TOFU / MOFU / BOFU",
+      body: "L'entonnoir représente le parcours du prospect depuis la découverte jusqu'à l'achat. Chaque étape correspond à un niveau de maturité différent et nécessite un contenu adapté.",
+      formula: "TOFU = Top Of the Funnel → Attirer\nMOFU = Middle Of the Funnel → Engager\nBOFU = Bottom Of the Funnel → Convertir",
+      example: "Back Market — parcours de Lucas :\n\nTOFU : Lucas tape 'reconditionné c'est fiable ?'\n→ Trouve l'article Back Market sur Google\n→ Il DÉCOUVRE la marque et le sujet\n\nMOFU : Lucas lit le guide comparatif\n'Reconditionné vs neuf : les vraies différences'\n→ Il CONSIDÈRE Back Market comme option sérieuse\n\nBOFU : Lucas reçoit un email '-10% premier achat'\n→ Il ACHÈTE son iPhone 13 reconditionné\n→ Conversion réalisée !",
+      tip: "Piège jury : chaque étape = un contenu différent. Ne pas proposer une promo (BOFU) à quelqu'un qui vient juste de découvrir le sujet (TOFU) — c'est trop tôt !",
+      children: [
+        { x: 860, y: 270, label: "TOFU", sub: "Attirer — Notoriété" },
+        { x: 1040, y: 250, label: "MOFU", sub: "Engager — Considération" },
+        { x: 1220, y: 260, label: "BOFU", sub: "Convertir — Décision" },
+        { x: 1380, y: 300, label: "Contenu adapté", sub: "Blog / Guide / Promo" },
+      ]
+    },
+    {
+      id: "phases", x: 1560, y: 500, label: "4 Phases Inbound", sub: "Attirer → Convertir → Conclure → Fidéliser", color: "purple",
+      tag: "Méthodologie", tagColor: "#1E1538", tagText: "#9B7EF8",
+      title: "Les 4 phases de la méthodologie Inbound",
+      body: "HubSpot (inventeur de l'Inbound) définit 4 phases qui correspondent au cycle de vie complet d'un client. Chaque phase a ses outils et ses objectifs spécifiques.",
+      formula: null,
+      example: "Back Market — les 4 phases en action :\n\n1. ATTIRER\n→ Article SEO 'meilleur iPhone reconditionné 2026'\n→ Post Instagram sur l'économie circulaire\n→ Résultat : trafic organique vers le site\n\n2. CONVERTIR\n→ Pop-up '-10% si tu t'inscris à la newsletter'\n→ Lucas laisse son email\n→ Résultat : lead capturé\n\n3. CONCLURE\n→ Séquence email automatisée sur 7 jours\n→ Relance panier abandonné\n→ Résultat : Lucas achète\n\n4. FIDÉLISER\n→ Email post-achat + programme Revente\n→ Lucas recommande Back Market à ses amis\n→ Résultat : ambassadeur de marque",
+      tip: "Séquence à mémoriser pour le jury : Visiteur → Lead → Client → Ambassadeur. Chaque transformation correspond à une phase Inbound.",
+      children: [
+        { x: 1540, y: 360, label: "1. Attirer", sub: "SEO · Blog · Social" },
+        { x: 1700, y: 400, label: "2. Convertir", sub: "Formulaire · CTA · Lead magnet" },
+        { x: 1780, y: 510, label: "3. Conclure", sub: "Email · CRM · Scoring" },
+        { x: 1720, y: 620, label: "4. Fidéliser", sub: "Newsletter · Programme fidélité" },
+      ]
+    },
+    {
+      id: "mql_sql", x: 1580, y: 950, label: "MQL vs SQL", sub: "Qualification des leads", color: "coral",
+      tag: "Leads", tagColor: "#2E1010", tagText: "#F06B6B",
+      title: "MQL vs SQL — Qualifier ses leads",
+      body: "Tous les leads ne sont pas égaux. La qualification permet de savoir à quel moment un lead est prêt à recevoir une offre commerciale. C'est une notion que le jury teste souvent.",
+      formula: "MQL = Marketing Qualified Lead\n→ A montré de l'intérêt pour le contenu\n→ Pris en charge par le Marketing\n\nSQL = Sales Qualified Lead\n→ A montré une intention d'achat claire\n→ Prêt pour une action commerciale",
+      example: "Back Market — qualification de Lucas :\n\nLucas = MQL quand il :\n→ Télécharge le guide reconditionnement\n→ Ouvre 3 emails de la newsletter\n→ Visite le blog régulièrement\n(Il est intéressé mais pas encore prêt à acheter)\n\nLucas = SQL quand il :\n→ Consulte la page iPhone 13 reconditionné 4 fois\n→ Ajoute le produit au panier\n→ Demande le chat support\n(Il a une intention d'achat claire — il faut le relancer !)\n\nAction : Back Market envoie un email de relance panier\n+ offre -10% → Lucas convertit.",
+      tip: "Moyen mémo : MQL = il aime ton contenu. SQL = il veut acheter ton produit. Le passage MQL→SQL = moment clé où le marketing passe le lead aux ventes.",
+      children: [
+        { x: 1680, y: 850, label: "MQL", sub: "Intérêt contenu → Marketing" },
+        { x: 1820, y: 920, label: "SQL", sub: "Intention achat → Commercial" },
+        { x: 1820, y: 1020, label: "Lead Scoring", sub: "Points selon comportement" },
+      ]
+    },
+    {
+      id: "leadmagnet", x: 1380, y: 1280, label: "Lead Magnet", sub: "Capturer les emails", color: "green",
+      tag: "Conversion", tagColor: "#102218", tagText: "#5BBF7A",
+      title: "Le Lead Magnet — Capturer des leads",
+      body: "Un lead magnet est un contenu gratuit offert en échange de l'email du visiteur. C'est le mécanisme principal de conversion dans une stratégie Inbound.",
+      formula: null,
+      example: "Back Market — exemples de lead magnets :\n\n1. Guide PDF gratuit\n→ 'Notre guide complet pour bien choisir\nson smartphone reconditionné'\n→ Lucas télécharge → laisse son email\n\n2. Code promo first visit\n→ '-10% sur ta première commande\nen t'inscrivant à la newsletter'\n\n3. Checklist interactive\n→ '7 points à vérifier avant d'acheter\nun reconditionné'\n\n4. Comparateur interactif\n→ 'Reconditionné vs neuf : calcule\nton économie'\n\nRésultat : Back Market récupère l'email\n→ début de la relation Inbound",
+      tip: "Le lead magnet doit apporter une VRAIE valeur immédiate. Si le contenu est décevant, le prospect se désinscrit et la relation est brisée avant même d'avoir commencé.",
+      children: [
+        { x: 1200, y: 1380, label: "Guide / Ebook PDF", sub: "Contenu premium gratuit" },
+        { x: 1380, y: 1430, label: "Code promo", sub: "Réduction first visit" },
+        { x: 1540, y: 1400, label: "Checklist", sub: "Outil pratique rapide" },
+        { x: 1660, y: 1340, label: "Webinaire", sub: "Contenu interactif live" },
+      ]
+    },
+    {
+      id: "brandcontent", x: 900, y: 1340, label: "Brand Content", sub: "Contenu de marque émotionnel", color: "pink",
+      tag: "Brand Content", tagColor: "#2E1020", tagText: "#F06BA0",
+      title: "Brand Content vs Content Marketing",
+      body: "Le Brand Content et le Content Marketing sont souvent confondus. La différence clé : le Content Marketing attire via l'utilité, le Brand Content construit une relation émotionnelle avec la marque.",
+      formula: "Content Marketing = Contenu UTILE pour attirer\n→ 'Comment choisir un iPhone reconditionné'\n\nBrand Content = Contenu qui incarne les VALEURS\n→ 'Pourquoi le reconditionné sauve la planète'",
+      example: "Back Market — Brand Content en action :\n\n1. Mini-documentaire (Video)\n→ 'L'impact environnemental des déchets tech'\n→ Objectif : valeurs éco-responsables\n→ Pas de vente directe — juste l'image\n\n2. Podcast 'En tech à tête'\n→ Émission sur la tech responsable\n→ Objectif : expertise + confiance\n\n3. Série Instagram\n→ Posts sur l'économie circulaire\n→ Derrière les couleurs du reconditionnement\n\n4. Campagne 'Bim Bam Boom'\n→ Humour + éco-responsabilité\n→ Viral, mémorable, sans CTA direct\n\nRésultat : Lucas associe Back Market\nà une marque engagée qu'il respecte.",
+      tip: "Piège jury : Brand Content ≠ publicité. Il ne vend pas directement. Son objectif est de créer une préférence de marque sur le long terme, pas une conversion immédiate.",
+      children: [
+        { x: 680, y: 1280, label: "Vidéo brand", sub: "Documentaire · Série" },
+        { x: 720, y: 1380, label: "Podcast", sub: "Expertise + confiance" },
+        { x: 820, y: 1450, label: "Réseaux sociaux", sub: "Storytelling de marque" },
+        { x: 980, y: 1460, label: "Collaboration", sub: "Influenceurs éco" },
+      ]
+    },
+    {
+      id: "kpis", x: 620, y: 1160, label: "KPIs par phase", sub: "Mesurer la performance Inbound", color: "teal",
+      tag: "Mesure", tagColor: "#0E2E28", tagText: "#2EC4A0",
+      title: "Les KPIs Inbound par phase",
+      body: "Chaque phase de l'Inbound a ses propres indicateurs de performance. Le jury attend que tu associes le bon KPI à la bonne phase — et que tu saches les calculer.",
+      formula: "CPL = Budget ÷ Leads générés\nTaux de conversion = Leads ÷ Visiteurs × 100\nLTV = Panier moyen × Fréquence × Durée relation\nNPS = % Promoteurs − % Détracteurs",
+      example: "Back Market — KPIs concrets :\n\nATTIRER :\n→ 50 000 visiteurs/mois sur le blog\n→ Taux de rebond : 42%\n→ Source trafic : 65% organique\n\nCONVERTIR :\n→ 2 500 leads captés/mois\n→ Taux de conversion : 5%\n→ CPL : 2000€ ÷ 2500 = 0,80€/lead\n\nCONCLURE :\n→ 400 ventes issues des leads\n→ Taux closing : 16%\n→ CPA : 2000€ ÷ 400 = 5€/vente\n\nFIDÉLISER :\n→ NPS : +62 (excellent)\n→ Taux réouverture email : 28%\n→ LTV : 380€ sur 3 ans",
+      tip: "Confusion fréquente au jury : Trafic organique + taux de rebond = phase ATTIRER. CPL + leads = phase CONVERTIR. Ne jamais les inverser !",
+      children: [
+        { x: 400, y: 1060, label: "Attirer", sub: "Trafic · Sessions · Rebond" },
+        { x: 380, y: 1160, label: "Convertir", sub: "Leads · CPL · Tx conversion" },
+        { x: 400, y: 1260, label: "Conclure", sub: "Taux closing · CPA · MQL→SQL" },
+        { x: 540, y: 1340, label: "Fidéliser", sub: "NPS · LTV · Taux réouverture" },
+      ]
+    },
+    {
+      id: "outils", x: 700, y: 800, label: "Outils & Leviers", sub: "Par phase Inbound", color: "blue",
+      tag: "Outils", tagColor: "#1A2E52", tagText: "#4F8EF7",
+      title: "Les outils Inbound par phase",
+      body: "Chaque phase de l'Inbound s'appuie sur des outils spécifiques. Le jury peut te demander de choisir les bons outils selon l'objectif et la phase du tunnel.",
+      formula: null,
+      example: "Back Market — outils déployés :\n\nATTIRER :\n→ SEO : articles optimisés 'iPhone reconditionné'\n→ Blog : guides, comparatifs, conseils tech\n→ Social media : Instagram, TikTok, YouTube\n→ SEM : Google Ads sur requêtes intentions\n\nCONVERTIR :\n→ Landing pages dédiées par produit\n→ CTA (Call-To-Action) bien placés\n→ Formulaires de capture email\n→ Lead magnets (guide, promo)\n\nCONCLURE :\n→ CRM : HubSpot, Salesforce\n→ Email marketing automatisé (Mailchimp, Klaviyo)\n→ Lead scoring comportemental\n→ Relance panier abandonné\n\nFIDÉLISER :\n→ Newsletter mensuelle\n→ Programme de revente\n→ Parrainage client\n→ Contenu exclusif abonnés",
+      tip: "Le CRM est l'outil central de la phase Conclure. Il centralise les données des leads et permet l'automatisation des séquences email pour convertir au bon moment.",
+      children: [
+        { x: 520, y: 700, label: "SEO + Blog", sub: "Phase Attirer" },
+        { x: 680, y: 660, label: "Landing page + CTA", sub: "Phase Convertir" },
+        { x: 840, y: 680, label: "CRM + Email auto", sub: "Phase Conclure" },
+        { x: 960, y: 740, label: "Newsletter + Fidélité", sub: "Phase Fidéliser" },
+      ]
+    },
+  ]
+};
+
+const world = document.getElementById('world');
+const svgLines = document.getElementById('lines');
+const cx = DATA.center.x, cy = DATA.center.y;
+const colorMap = {
+  blue:'#4F8EF7', teal:'#2EC4A0', amber:'#F5A623',
+  coral:'#F06B6B', purple:'#9B7EF8', green:'#5BBF7A', pink:'#F06BA0', center:'#2EC4A0'
+};
+
+function makeLine(x1,y1,x2,y2,color) {
+  const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+  line.setAttribute('x1',x1); line.setAttribute('y1',y1);
+  line.setAttribute('x2',x2); line.setAttribute('y2',y2);
+  line.setAttribute('stroke',color);
+  line.setAttribute('stroke-width','1.5');
+  line.setAttribute('stroke-opacity','0.4');
+  line.setAttribute('stroke-dasharray','5 3');
+  svgLines.appendChild(line);
+}
+
+// Center
+const cEl = document.createElement('div');
+cEl.className='node center'; cEl.id='n-center';
+cEl.style.left=cx+'px'; cEl.style.top=cy+'px';
+cEl.innerHTML=`<div class="node-title">${DATA.center.label}</div><div class="node-sub">${DATA.center.sub}</div>`;
+cEl.onclick=()=>openPanel({
+  id:'center', tag:'Module Bloc 1', tagColor:'#0E2E28', tagText:'#2EC4A0',
+  title:'Inbound Marketing & Brand Content',
+  body:"L'Inbound Marketing est une stratégie qui attire les clients naturellement grâce à du contenu utile et pertinent. Le Brand Content vient compléter cette approche en créant une relation émotionnelle avec la marque.\n\nEnsemble, ils forment le cœur du Bloc 1 RNCP 34577.",
+  formula:"Inbound = Attirer + Convertir + Conclure + Fidéliser\nBrand Content = Incarner les valeurs de la marque",
+  example:"Back Market combine les deux :\n→ Inbound : article SEO 'iPhone reconditionné fiable ?'\n   Lucas arrive naturellement sur le site\n→ Brand Content : mini-doc sur l'éco-responsabilité\n   Lucas aime et respecte la marque\n→ Résultat : Lucas achète ET recommande Back Market",
+  tip:"Pour le jury : toujours relier tes actions à une phase du tunnel (TOFU/MOFU/BOFU) ET à un objectif mesurable (KPI). C'est ce qui distingue une réponse passable d'une réponse excellente."
+});
+world.appendChild(cEl);
+
+DATA.nodes.forEach(node=>{
+  const el=document.createElement('div');
+  el.className=`node ${node.color}`; el.id=`n-${node.id}`;
+  el.style.left=node.x+'px'; el.style.top=node.y+'px';
+  el.innerHTML=`<div class="node-title">${node.label}</div><div class="node-sub">${node.sub}</div>`;
+  el.onclick=()=>openPanel(node);
+  world.appendChild(el);
+  if(node.children){
+    node.children.forEach(ch=>{
+      const cel=document.createElement('div');
+      cel.className=`node child ${node.color}`;
+      cel.style.left=ch.x+'px'; cel.style.top=ch.y+'px';
+      cel.innerHTML=`<div class="node-title">${ch.label}</div><div class="node-sub">${ch.sub}</div>`;
+      cel.onclick=()=>openPanel(node);
+      world.appendChild(cel);
+    });
+  }
+});
+
+setTimeout(()=>{
+  DATA.nodes.forEach(node=>{
+    const el=document.getElementById(`n-${node.id}`);
+    const nw=el.offsetWidth, nh=el.offsetHeight;
+    const nx=node.x+nw/2, ny=node.y+nh/2;
+    const cnel=document.getElementById('n-center');
+    makeLine(nx,ny,cx+cnel.offsetWidth/2,cy+cnel.offsetHeight/2,colorMap[node.color]);
+    if(node.children){
+      node.children.forEach(ch=>{
+        makeLine(ch.x+65,ch.y+16,nx,ny,colorMap[node.color]);
+      });
+    }
+  });
+},120);
+
+function openPanel(node){
+  document.getElementById('panel-tag').textContent=node.tag||'Inbound';
+  document.getElementById('panel-tag').style.background=node.tagColor||'#0E2E28';
+  document.getElementById('panel-tag').style.color=node.tagText||'#2EC4A0';
+  document.getElementById('panel-title').textContent=node.title;
+  document.getElementById('panel-body').textContent=node.body;
+  const fEl=document.getElementById('panel-formula');
+  if(node.formula){fEl.textContent=node.formula;fEl.style.display='block';}
+  else{fEl.style.display='none';}
+  let extra='';
+  if(node.example){
+    extra+=`<div class="panel-section">
+      <div class="panel-section-title">Exemple Back Market</div>
+      <p>${node.example}</p>
+    </div>`;
+  }
+  if(node.id==='kpis'){
+    extra+=`<div class="panel-section">
+      <div class="panel-section-title">KPIs par phase</div>
+      <div class="kpi-grid">
+        ${[['Attirer','Trafic · Sessions · Rebond'],['Convertir','Leads · CPL · Tx conv.'],['Conclure','CPA · Taux closing'],['Fidéliser','NPS · LTV · Réouverture']].map(([p,k])=>`
+        <div class="kpi-item"><div class="kpi-phase">${p}</div><div class="kpi-val">${k}</div></div>`).join('')}
+      </div>
+    </div>`;
+  }
+  if(node.tip){
+    extra+=`<div class="panel-tip"><strong>Astuce jury :</strong> ${node.tip}</div>`;
+  }
+  document.getElementById('panel-extra').innerHTML=extra;
+  document.getElementById('panel').classList.add('open');
+}
+function closePanel(){document.getElementById('panel').classList.remove('open');}
+
+// Pan & Zoom
+let scale=0.5, tx=-280, ty=-180;
+const canvas=document.getElementById('canvas');
+function applyTransform(){world.style.transform=`translate(${tx}px,${ty}px) scale(${scale})`;}
+applyTransform();
+function zoom(f){scale=Math.min(2,Math.max(0.2,scale*f));applyTransform();}
+function resetView(){scale=0.5;tx=-280;ty=-180;applyTransform();}
+
+let drag=false,startX,startY,startTx,startTy;
+canvas.addEventListener('mousedown',e=>{
+  if(e.target.closest('.node'))return;
+  drag=true;canvas.classList.add('dragging');
+  startX=e.clientX;startY=e.clientY;startTx=tx;startTy=ty;
+});
+window.addEventListener('mousemove',e=>{
+  if(!drag)return;
+  tx=startTx+(e.clientX-startX);ty=startTy+(e.clientY-startY);applyTransform();
+});
+window.addEventListener('mouseup',()=>{drag=false;canvas.classList.remove('dragging');});
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(e.deltaY<0?1.1:0.9);},{passive:false});
+
+let lastDist=null;
+canvas.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){drag=true;startX=e.touches[0].clientX;startY=e.touches[0].clientY;startTx=tx;startTy=ty;}
+});
+canvas.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(e.touches.length===2){
+    const dx=e.touches[0].clientX-e.touches[1].clientX;
+    const dy=e.touches[0].clientY-e.touches[1].clientY;
+    const dist=Math.sqrt(dx*dx+dy*dy);
+    if(lastDist)zoom(dist/lastDist);
+    lastDist=dist;
+  } else if(drag&&e.touches.length===1){
+    tx=startTx+(e.touches[0].clientX-startX);ty=startTy+(e.touches[0].clientY-startY);applyTransform();
+  }
+},{passive:false});
+canvas.addEventListener('touchend',()=>{drag=false;lastDist=null;});
+</script>
+</body>
+</html>
